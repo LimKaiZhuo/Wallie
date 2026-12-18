@@ -2,7 +2,7 @@ import "./globals.css";
 import type { ReactNode } from "react";
 export const metadata = {
   title: "Wallie",
-  description: "Track spending and income in your private wallet.",
+  description: "Your monthly spending, savings goals and daily allowance.",
 };
 export const viewport = {
   width: "device-width",
