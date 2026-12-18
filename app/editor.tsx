@@ -23,6 +23,7 @@ export type Edit = {
   kind?: Kind;
   category?: string;
   confirmRemove?: boolean;
+  savingsFocus?: boolean;
 };
 type Props = {
   edit: Edit;
@@ -143,7 +144,10 @@ export function Editor({
     e?.date || (today.startsWith(month) ? today : month + "-01"),
   );
   const [category, setCat] = useState(
-    e?.category || g?.category || edit.category || active[0]?.id || "",
+    e?.category ||
+      g?.category ||
+      edit.category ||
+      (edit.type === "entry" ? "other" : active[0]?.id || ""),
   );
   const [name, setName] = useState(e?.note ?? (b && "name" in b ? b.name : ""));
   const [goalType, setGoalType] = useState(
@@ -155,6 +159,7 @@ export function Editor({
   const [error, fail] = useState(""),
     [waiting, wait] = useState(false),
     [confirm, ask] = useState(edit.confirmRemove ? "Move to bin" : "");
+  const [more, reveal] = useState(false);
   const title =
     edit.type === "profile"
       ? "Your profile"
@@ -163,7 +168,8 @@ export function Editor({
         : (row ? "Edit " : "New ") + titles[edit.type];
   function fold(open: boolean) {
     const el = dialog.current!;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!el.animate || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
     const to = el.getBoundingClientRect(),
       from = anchor?.getBoundingClientRect();
     const x = from ? from.left + from.width / 2 - to.left - to.width / 2 : 0;
@@ -199,16 +205,18 @@ export function Editor({
     el.showModal();
     const anim = fold(true);
     anim?.finished.then(() => anim.cancel()).catch(() => {});
-    el.querySelector<HTMLInputElement>("[data-initial]")?.focus({
+    const initial = el.querySelector<HTMLInputElement>("[data-initial]");
+    initial?.focus({
       preventScroll: true,
     });
+    if ((e && !e.deleted) || p) initial?.select();
     return () => {
       el.close();
       queueMicrotask(() => {
         const target = anchor?.isConnected
           ? anchor
           : (document.querySelector<HTMLElement>(".ledger") ??
-            document.querySelector<HTMLElement>(".top .add"));
+            document.querySelector<HTMLElement>(".add"));
         target?.focus({ preventScroll: true });
       });
     };
@@ -219,11 +227,19 @@ export function Editor({
     if (!a) close();
     else a.finished.then(close, close);
   }
+  const previous = useRef("");
   useLayoutEffect(() => {
     if (confirm)
       dialog.current
         ?.querySelector<HTMLButtonElement>(".confirm .light")
         ?.focus();
+    else if (previous.current)
+      dialog.current
+        ?.querySelector<HTMLElement>(
+          previous.current === "Discard changes" ? "[data-initial]" : ".delete",
+        )
+        ?.focus();
+    previous.current = confirm;
   }, [confirm]);
   function cancel() {
     if (!busy.current) {
@@ -239,7 +255,7 @@ export function Editor({
         if (!day || day < "2000-01-01" || day > "2100-12-31")
           throw Error("Choose a valid date.");
         if (kind === "Expense" && !category)
-          throw Error("Create a category in Settings first.");
+          throw Error("Create a category in Plan first.");
         return {
           type: "entry",
           date: day,
@@ -317,7 +333,7 @@ export function Editor({
       if (!action && err instanceof Error && /amount|decimal/.test(err.message))
         requestAnimationFrame(() =>
           dialog.current
-            ?.querySelector<HTMLInputElement>(".moneyInput input")
+            ?.querySelector<HTMLInputElement>(".moneyInput input, .price input")
             ?.focus(),
         );
     }
@@ -338,9 +354,17 @@ export function Editor({
   const options = active
     .filter((r) => !r.body.parent)
     .flatMap((r) => [r, ...active.filter((ch) => ch.body.parent === r.id)]);
+  const quick = ["food", "groceries", "ride", "shop", "other"]
+    .map((k) => options.find((c) => c.id === k))
+    .filter((r): r is NonNullable<typeof r> => !!r);
+  const allCats = options.concat(
+    cats.filter((r) => r.id === category && !active.includes(r)),
+  );
+  const quickList = [...new Set([...quick, ...options])].slice(0, 5);
+  const extraCategory = !quickList.some((c) => c?.id === category);
   return (
     <dialog
-      className="editor"
+      className={"editor " + (edit.type === "entry" ? "entrySheet" : "")}
       ref={dialog}
       aria-labelledby="sheetTitle"
       onCancel={(ev) => {
@@ -393,9 +417,10 @@ export function Editor({
         {confirm && (
           <section className="confirm" role="alert">
             <strong>{confirm}?</strong>
+            {confirm === "Move to bin" && <p>Recover it in Activity → Bin.</p>}
             <div>
               <button type="button" className="light" onClick={() => ask("")}>
-                Cancel
+                Keep editing
               </button>
               <button
                 type="button"
@@ -414,14 +439,28 @@ export function Editor({
         >
           {edit.type === "entry" && (
             <>
-              <div className="heroInput">
-                <Field
-                  label="Amount in SGD"
+              <label className="price">
+                <span aria-hidden="true">$</span>
+                <input
+                  data-initial
+                  inputMode="decimal"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  aria-label="Amount in SGD"
+                  placeholder="0.00"
                   value={value}
-                  change={setValue}
-                  focus
+                  maxLength={11}
+                  style={{
+                    width:
+                      (value || "0.00").length +
+                      0.38 -
+                      ((value || "0.00").includes(".") ? 0.45 : 0) +
+                      "ch",
+                    fontSize: value.length > 8 ? "1.8rem" : undefined,
+                  }}
+                  onChange={(ev) => setValue(ev.target.value.replace(",", "."))}
                 />
-              </div>
+              </label>
               <div
                 className="segments kinds"
                 role="group"
@@ -433,8 +472,11 @@ export function Editor({
                     key={k}
                     aria-pressed={kind === k}
                     onClick={() => {
+                      if (kind !== k) dirty.current = true;
                       setKind(k);
-                      dirty.current = true;
+                      dialog.current
+                        ?.querySelector<HTMLInputElement>("[data-initial]")
+                        ?.focus({ preventScroll: true });
                     }}
                   >
                     {k}
@@ -442,51 +484,65 @@ export function Editor({
                 ))}
               </div>
               {kind === "Expense" && (
-                <div>
-                  <div className="fieldName">Category</div>
+                <div className="picker">
+                  <div className="between">
+                    <strong>
+                      Category
+                      {extraCategory ? " · " + label(cats, category) : ""}
+                    </strong>
+                    <button
+                      type="button"
+                      className="link"
+                      aria-expanded={more}
+                      onClick={() => reveal(!more)}
+                    >
+                      {more ? "Done" : "See all"}
+                      <ChevronDown size={16} />
+                    </button>
+                  </div>
                   <div className="choices">
-                    {options
-                      .concat(
-                        cats.filter(
-                          (r) => r.id === category && !active.includes(r),
-                        ),
-                      )
-                      .map((r) => (
-                        <button
-                          type="button"
-                          key={r.id}
-                          aria-pressed={category === r.id}
-                          onClick={() => choose(r.id)}
-                          title={r.body.name}
-                        >
-                          <Glyph name={r.body.icon} />
-                          <span>{r.body.name}</span>
-                        </button>
-                      ))}
+                    {(more ? allCats : quickList).map((r) => (
+                      <button
+                        type="button"
+                        key={r.id}
+                        title={r.body.name}
+                        aria-pressed={category === r.id}
+                        onClick={() => {
+                          choose(r.id);
+                          reveal(false);
+                        }}
+                      >
+                        <Glyph name={r.body.icon} />
+                        <span>{r.body.name}</span>
+                      </button>
+                    ))}
                   </div>
                 </div>
               )}
-              <label>
-                Date
+              <label className="inline">
+                <span>Note</span>
                 <input
-                  type="date"
-                  value={day}
-                  min="2000-01-01"
-                  max="2100-12-31"
-                  onChange={(ev) => setDay(ev.target.value)}
-                />
-              </label>
-              <label>
-                Note
-                <input
+                  aria-label="Note"
+                  autoComplete="off"
                   placeholder={
                     kind === "Expense"
-                      ? "What was it for? (optional)"
-                      : "Where did it come from? (optional)"
+                      ? "What was it for?"
+                      : "Where did it come from?"
                   }
                   value={name}
                   maxLength={120}
                   onChange={(ev) => setName(ev.target.value)}
+                />
+              </label>
+              <label className="inline">
+                <span>Date</span>
+                <input
+                  type="date"
+                  aria-label="Date"
+                  value={day}
+                  min="2000-01-01"
+                  max="2100-12-31"
+                  onChange={(ev) => setDay(ev.target.value)}
                 />
               </label>
             </>
@@ -499,13 +555,14 @@ export function Editor({
                 value={value}
                 change={setValue}
                 placeholder="No limit"
-                focus
+                focus={!edit.savingsFocus}
               />
               <Field
                 label="Savings target"
                 value={extra}
                 change={setExtra}
                 placeholder="No target"
+                focus={edit.savingsFocus}
               />
               <p>
                 Wallie sets aside your savings target from your income, then
@@ -570,7 +627,7 @@ export function Editor({
                   value={category}
                   change={setCat}
                 >
-                  {options.map((x) => (
+                  {allCats.map((x) => (
                     <option key={x.id} value={x.id}>
                       {x.body.parent ? label(cats, x.body.parent) + " / " : ""}
                       {x.body.name}

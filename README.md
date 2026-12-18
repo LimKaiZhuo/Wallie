@@ -4,14 +4,16 @@ A personal SGD wallet for a private ChatGPT Site. It starts empty. The source li
 
 ## What you can do
 
-| Reference feature checked in UI source | Wallie |
+| Where | Actions |
 | --- | --- |
-| Monthly home and daily allowance | Switch months, see income, spending, net saved and amount available today. The Singapore calendar includes today in the remaining days. |
-| Expense, income, investment payout and bank interest | Add an amount, type, date, category and optional note. Tap to edit or swipe left to request deletion. Restore or permanently delete from the bin. |
-| Spending and savings | Set a monthly spending limit and a savings target. Add spending goals for individual categories and record amounts allocated to a savings goal. |
-| Categories and subcategories | Create, rename or archive categories in Settings. Tapping a category in the spending breakdown filters the list. |
-| Progress and reports | Compare weekly periods or months, search and filter transactions, download CSV or HTML, or print a monthly report to PDF. |
-| Profile and feedback | Choose a private display name and opt into local Web Audio cues. Reduced motion removes the editor transform, category transition and flying paper plane. |
+| Wallet | Check income, expenses, net saved, remaining budget and daily allowance. Select a total, category or recent entry to see details. Switch months from the header. |
+| Add | Record an expense, income, investment payout or bank interest from any tab. Enter the amount first, then adjust the category, date or note if needed. |
+| Activity → Transactions | Search and filter, tap to edit or swipe left to request deletion. Restore or permanently delete from the all-months bin. |
+| Activity → Reports | Check the category breakdown, compare weekly periods or months, download CSV or HTML, or print a monthly report to PDF. Wallet also links directly to Reports. |
+| Plan | Manage the monthly spending limit, savings target, category limits and manual savings goals. Create, rename or archive categories and subcategories. |
+| Profile | Choose a display name, opt into local transaction sounds, preview a cue, check privacy or sign out. |
+
+The header otter holds a banknote and glances toward the selected tab. Its animation pauses when the page is hidden or a dialog is open. Reduced motion keeps the otter still and removes sheet and page transitions.
 
 The amount left is the lower of income less the savings target and the optional spending limit, minus expenses. A blank limit means no ceiling. A negative result is shown as over plan. The daily allowance floors positive room to whole cents per remaining day. Goal allocations are manual tracking and do not create expenses or double-count savings.
 
@@ -37,7 +39,7 @@ npm test
 npm run preview
 ```
 
-Tests start an ephemeral local Worker with the built modules and a new D1 emulator. They supply two different synthetic account IDs with the same email, including a simulated owner, and check missing identity, conflicts, replay, cross-account requests and exports. These are application tests and cannot verify the hosted sign-in boundary. Component tests use JSDOM and mock dialog, media and audio support. The interactive HTML preview under outputs uses the same React account screen with an in-memory synthetic store. No preview fixtures are loaded by the production app.
+Tests start an ephemeral local Worker with the built modules and a new D1 emulator. They supply two different synthetic account IDs with the same email, including a simulated owner, and check missing identity, conflicts, replay, cross-account requests and exports. These are application tests and cannot verify the hosted sign-in boundary. A JSDOM integration test connects the React client to this Worker for persistence checks. Component tests mock dialog, media and audio support. The interactive HTML preview under outputs uses the same React account screen with an in-memory synthetic store. No preview fixtures are loaded by the production app.
 
 For a schema change, edit db/schema.ts, run npm run db:generate, review the new SQL and commit the migration and metadata. Applied migrations are immutable. The build packages the manifest, client, server and migrations in dist. Use the Sites source remote bound to the project in .openai/hosting.json and the same commit as the GitHub main branch. Publish the corresponding archive with the Sites private-deployment workflow after checking the audience. A GitHub push on its own does not deploy.
 

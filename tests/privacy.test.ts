@@ -36,7 +36,14 @@ test("release Worker + fresh D1, dispatch boundary simulated with two synthetic 
       const html = await root.text();
       assert.equal(root.status, 200);
       assert.match(html, /Opening your wallet/);
-      assert.doesNotMatch(html, /Matcha latte|synthetic-owner|Money in/);
+      assert.doesNotMatch(
+        html,
+        /Iced kopi|Kyoto trip|synthetic-owner|Money in/,
+      );
+      assert.deepEqual(
+        readFileSync("dist/client/harbour.png"),
+        readFileSync("public/harbour.png"),
+      );
       const assets = [
         ...html.matchAll(/(?:href|src)="(\/_next\/[^"]+\.(?:js|css))"/g),
       ];
