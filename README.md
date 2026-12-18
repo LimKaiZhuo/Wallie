@@ -2,20 +2,18 @@
 
 A personal SGD wallet for a private ChatGPT Site. It starts empty. The source lives in Git and the only durable application data store is this Site’s D1 database.
 
-## What you can do
+## Everyday use
 
-| Reference feature checked in UI source | Wallie |
-| --- | --- |
-| Monthly home and daily allowance | Switch months, see income, spending, net saved and amount available today. The Singapore calendar includes today in the remaining days. |
-| Expense, income, investment payout and bank interest | Add an amount, type, date, category and optional note. Tap to edit or swipe left to request deletion. Restore or permanently delete from the bin. |
-| Spending and savings | Set a monthly spending limit and a savings target. Add spending goals for individual categories and record amounts allocated to a savings goal. |
-| Categories and subcategories | Create, rename or archive categories in Settings. Tapping a category in the spending breakdown filters the list. |
-| Progress and reports | Compare weekly periods or months, search and filter transactions, download CSV or HTML, or print a monthly report to PDF. |
-| Profile and feedback | Choose a private display name and opt into local Web Audio cues. Reduced motion removes the editor transform, category transition and flying paper plane. |
+- Home shows this month’s spending, today’s spending, income and the six latest entries. Choose a different month using the month name. Long lists have a **See all** button with search.
+- Select **Add transaction**, enter an amount and save. Expenses default to today in the current month and the first day in a different month. Switch to **Income** to record money received. The note, category and date are optional. The income menu also accepts bank interest and investment payouts.
+- Select any row to correct it. Deleted transactions can be restored in **Settings → Recently deleted** until you permanently delete them.
+- **Settings** also contains category management, the monthly plan and savings goals, your profile, optional transaction sounds, sign-out and month exports as CSV, HTML or a printable report.
+
+The second release removes the tab bar, breakdowns and comparison screens. It keeps the same data model, authenticated API, export formats and existing entries.
 
 The amount left is the lower of income less the savings target and the optional spending limit, minus expenses. A blank limit means no ceiling. A negative result is shown as over plan. The daily allowance floors positive room to whole cents per remaining day. Goal allocations are manual tracking and do not create expenses or double-count savings.
 
-No migration, cloud-drive integration, external analytics, background synchronization queue or AI access to the records. The old model contained recurrence helpers but a recurring-rule editor was not verified. Wallie currently records individual transactions. Unsaved edits stay in the open form through layout changes. Closing or reloading the app discards them.
+No migration, cloud-drive integration, external analytics, background synchronization queue or AI access to the records. Wallie currently records individual transactions. Unsaved edits stay in the open form through layout changes. Closing or reloading the app discards them.
 
 ## Trust and access
 
@@ -37,10 +35,10 @@ npm test
 npm run preview
 ```
 
-Tests start an ephemeral local Worker with the built modules and a new D1 emulator. They supply two different synthetic account IDs with the same email, including a simulated owner, and check missing identity, conflicts, replay, cross-account requests and exports. These are application tests and cannot verify the hosted sign-in boundary. Component tests use JSDOM and mock dialog, media and audio support. The interactive HTML preview under outputs uses the same React account screen with an in-memory synthetic store. No preview fixtures are loaded by the production app.
+Tests start an ephemeral local Worker with the built modules and a new D1 emulator. They supply two different synthetic account IDs with the same email, including a simulated owner, and check missing identity, conflicts, replay, cross-account requests and exports. These are application tests and cannot verify the hosted sign-in boundary. A round-trip test sends React client requests to the built Worker and checks saved totals after reloading both accounts. Component tests use JSDOM and mock dialog, media and audio support. The interactive HTML preview under outputs uses the same React account screen with an in-memory synthetic store. No preview fixtures are loaded by the production app.
 
 For a schema change, edit db/schema.ts, run npm run db:generate, review the new SQL and commit the migration and metadata. Applied migrations are immutable. The build packages the manifest, client, server and migrations in dist. Use the Sites source remote bound to the project in .openai/hosting.json and the same commit as the GitHub main branch. Publish the corresponding archive with the Sites private-deployment workflow after checking the audience. A GitHub push on its own does not deploy.
 
 ## Design references
 
-[Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials), [Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [Split views](https://developer.apple.com/design/human-interface-guidelines/split-views) and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) informed the floating navigation, responsive reading order, motion preferences and touch targets. Device settings and autoplay restrictions may silence Web Audio. Visual confirmation works independently.
+[Apple Materials](https://developer.apple.com/design/human-interface-guidelines/materials), [Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [Split views](https://developer.apple.com/design/human-interface-guidelines/split-views) and [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) informed the sheet controls, responsive reading order, motion preferences and touch targets. Device settings and autoplay restrictions may silence Web Audio. Visual confirmation works independently.

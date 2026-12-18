@@ -1,11 +1,21 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { X, ChevronDown, Trash2, Volume2 } from "lucide-react";
+import {
+  X,
+  Check,
+  ChevronDown,
+  Trash2,
+  Volume2,
+  CalendarDays,
+  Tag,
+  PencilLine,
+  Landmark,
+} from "lucide-react";
 import {
   amount,
   categories,
   dateSG,
   inputValue,
-  kinds,
+  dayName,
   label,
   monthName,
   newKey,
@@ -14,15 +24,13 @@ import {
   type Row,
   type Change,
 } from "../lib/model";
+import { useVisibleSheet } from "./use-visible-sheet";
 import { arm, silence } from "../lib/sound";
 import { Glyph, icons } from "./art";
 
 export type Edit = {
   type: Item["type"];
   row?: Row;
-  kind?: Kind;
-  category?: string;
-  confirmRemove?: boolean;
 };
 type Props = {
   edit: Edit;
@@ -109,6 +117,7 @@ export function Editor({
   const dialog = useRef<HTMLDialogElement>(null),
     busy = useRef(false),
     dirty = useRef(false);
+  useVisibleSheet(dialog);
   const row = edit.row,
     b = row?.body;
   const e = b?.type === "entry" ? b : undefined,
@@ -131,7 +140,8 @@ export function Editor({
           ? "plan:" + month
           : newKey(edit.type)),
   );
-  const [kind, setKind] = useState<Kind>(e?.kind || edit.kind || "Expense");
+  const [kind, setKind] = useState<Kind>(e?.kind || "Expense");
+  const incomeKind = useRef<Kind>(kind === "Expense" ? "Income" : kind);
   const [value, setValue] = useState(
     inputValue(e?.cents || g?.target || p?.limit || 0),
   );
@@ -143,7 +153,9 @@ export function Editor({
     e?.date || (today.startsWith(month) ? today : month + "-01"),
   );
   const [category, setCat] = useState(
-    e?.category || g?.category || edit.category || active[0]?.id || "",
+    e?.category ||
+      g?.category ||
+      (edit.type === "entry" ? "other" : active[0]?.id || ""),
   );
   const [name, setName] = useState(e?.note ?? (b && "name" in b ? b.name : ""));
   const [goalType, setGoalType] = useState(
@@ -154,7 +166,10 @@ export function Editor({
   const [enabled, setEnabled] = useState(sound);
   const [error, fail] = useState(""),
     [waiting, wait] = useState(false),
-    [confirm, ask] = useState(edit.confirmRemove ? "Move to bin" : "");
+    [confirm, ask] = useState("");
+  const characters = value || "0.00";
+  const numberWidth =
+    characters.length + 0.38 - (characters.includes(".") ? 0.45 : 0) + "ch";
   const title =
     edit.type === "profile"
       ? "Your profile"
@@ -164,32 +179,24 @@ export function Editor({
   function fold(open: boolean) {
     const el = dialog.current!;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const to = el.getBoundingClientRect(),
-      from = anchor?.getBoundingClientRect();
-    const x = from ? from.left + from.width / 2 - to.left - to.width / 2 : 0;
-    const y = from
-      ? from.top + from.height / 2 - to.top - to.height / 2
-      : to.height / 2;
+    if (!el.animate) return;
     return el.animate(
       [
         {
           opacity: 0,
-          transform:
-            "translate(" +
-            x +
-            "px," +
-            y +
-            "px) perspective(850px) rotateX(11deg) scale(.15,.08)",
-          borderRadius: "60px",
+          transform: "translateY(28px) scale(.965)",
+          transformOrigin: "50% 100%",
         },
-        { opacity: 1, transform: "none", borderRadius: "28px" },
+        {
+          opacity: 1,
+          transform: "translateY(0) scale(1)",
+          transformOrigin: "50% 100%",
+        },
       ],
       {
-        duration: open ? 280 : 185,
+        duration: open ? 240 : 155,
         direction: open ? "normal" : "reverse",
-        easing: open
-          ? "cubic-bezier(.18,.84,.24,1)"
-          : "cubic-bezier(.62,0,.84,.48)",
+        easing: open ? "cubic-bezier(.16,.84,.21,1)" : "ease-in-out",
         fill: "both",
       },
     );
@@ -199,16 +206,16 @@ export function Editor({
     el.showModal();
     const anim = fold(true);
     anim?.finished.then(() => anim.cancel()).catch(() => {});
-    el.querySelector<HTMLInputElement>("[data-initial]")?.focus({
-      preventScroll: true,
-    });
+    const input = el.querySelector<HTMLInputElement>("[data-initial]");
+    input?.focus({ preventScroll: true });
+    if (e && !e.deleted) input?.select();
     return () => {
       el.close();
       queueMicrotask(() => {
         const target = anchor?.isConnected
           ? anchor
           : (document.querySelector<HTMLElement>(".ledger") ??
-            document.querySelector<HTMLElement>(".top .add"));
+            document.querySelector<HTMLElement>(".add"));
         target?.focus({ preventScroll: true });
       });
     };
@@ -219,16 +226,30 @@ export function Editor({
     if (!a) close();
     else a.finished.then(close, close);
   }
+  const confirmSource = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (confirm)
+    if (confirm) {
       dialog.current
         ?.querySelector<HTMLButtonElement>(".confirm .light")
         ?.focus();
+    } else if (confirmSource.current) {
+      const target = confirmSource.current;
+      confirmSource.current = null;
+      target.focus({ preventScroll: true });
+    }
   }, [confirm]);
+  function confirmAction(action: string, source?: HTMLElement) {
+    confirmSource.current =
+      source ??
+      dialog.current?.querySelector<HTMLElement>("[data-initial]") ??
+      dialog.current?.querySelector<HTMLElement>(".sheetTop .round") ??
+      null;
+    ask(action);
+  }
   function cancel() {
     if (!busy.current) {
       if (confirm) ask("");
-      else if (dirty.current) ask("Discard changes");
+      else if (dirty.current) confirmAction("Discard changes");
       else end();
     }
   }
@@ -295,7 +316,7 @@ export function Editor({
       const body =
         action === "Delete permanently" || action === "Delete goal"
           ? null
-          : action === "Move to bin"
+          : action === "Delete transaction"
             ? { ...e!, deleted: true }
             : action === "Archive category"
               ? { ...c!, hidden: true }
@@ -325,22 +346,24 @@ export function Editor({
   const danger = e?.deleted
     ? "Delete permanently"
     : e
-      ? "Move to bin"
+      ? "Delete transaction"
       : g
         ? "Delete goal"
         : c && !c.hidden
           ? "Archive category"
           : null;
-  const choose = (id: string) => {
-    dirty.current = true;
-    setCat(id);
-  };
+
   const options = active
     .filter((r) => !r.body.parent)
     .flatMap((r) => [r, ...active.filter((ch) => ch.body.parent === r.id)]);
+  // Retain an archived selection when editing an existing goal or transaction.
+  if (category && !options.some((r) => r.id === category)) {
+    const archived = cats.find((r) => r.id === category);
+    if (archived) options.push(archived);
+  }
   return (
     <dialog
-      className="editor"
+      className={"editor " + (edit.type === "entry" ? "quick" : "")}
       ref={dialog}
       aria-labelledby="sheetTitle"
       onCancel={(ev) => {
@@ -370,7 +393,7 @@ export function Editor({
           if (!confirm) void submit(e?.deleted ? "Restore" : "");
         }}
       >
-        <header>
+        <header className="sheetTop">
           <button
             type="button"
             className="round"
@@ -393,9 +416,12 @@ export function Editor({
         {confirm && (
           <section className="confirm" role="alert">
             <strong>{confirm}?</strong>
+            {confirm === "Delete transaction" && (
+              <p>Restore it in Settings → Recently deleted.</p>
+            )}
             <div>
               <button type="button" className="light" onClick={() => ask("")}>
-                Cancel
+                Keep editing
               </button>
               <button
                 type="button"
@@ -414,81 +440,138 @@ export function Editor({
         >
           {edit.type === "entry" && (
             <>
-              <div className="heroInput">
-                <Field
-                  label="Amount in SGD"
+              <label
+                className={
+                  "moneyInput bigInput " + (value.length > 8 ? "dense" : "")
+                }
+              >
+                <span aria-hidden="true">$</span>
+                <input
+                  aria-label="Amount in SGD"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  data-initial
+                  placeholder="0.00"
+                  maxLength={11}
                   value={value}
-                  change={setValue}
-                  focus
+                  style={{ width: numberWidth }}
+                  onChange={(ev) => setValue(ev.target.value.replace(",", "."))}
                 />
-              </div>
+              </label>
               <div
-                className="segments kinds"
+                className="segments"
                 role="group"
                 aria-label="Transaction type"
               >
-                {kinds.map((k) => (
+                {(["Expense", "Income"] as const).map((k) => (
                   <button
                     type="button"
                     key={k}
-                    aria-pressed={kind === k}
+                    aria-pressed={
+                      k === "Expense" ? kind === "Expense" : kind !== "Expense"
+                    }
                     onClick={() => {
-                      setKind(k);
+                      if ((k === "Expense") === (kind === "Expense")) return;
+                      setKind(k === "Income" ? incomeKind.current : k);
                       dirty.current = true;
+                      dialog.current
+                        ?.querySelector<HTMLInputElement>("[data-initial]")
+                        ?.focus({ preventScroll: true });
                     }}
                   >
+                    {(k === "Expense") === (kind === "Expense") && (
+                      <Check aria-hidden="true" size={16} />
+                    )}
                     {k}
                   </button>
                 ))}
               </div>
-              {kind === "Expense" && (
-                <div>
-                  <div className="fieldName">Category</div>
-                  <div className="choices">
-                    {options
-                      .concat(
-                        cats.filter(
-                          (r) => r.id === category && !active.includes(r),
-                        ),
-                      )
-                      .map((r) => (
-                        <button
-                          type="button"
-                          key={r.id}
-                          aria-pressed={category === r.id}
-                          onClick={() => choose(r.id)}
-                          title={r.body.name}
-                        >
-                          <Glyph name={r.body.icon} />
-                          <span>{r.body.name}</span>
-                        </button>
-                      ))}
-                  </div>
-                </div>
-              )}
-              <label>
-                Date
+              <label className="note">
+                <PencilLine size={19} aria-hidden="true" />
                 <input
-                  type="date"
-                  value={day}
-                  min="2000-01-01"
-                  max="2100-12-31"
-                  onChange={(ev) => setDay(ev.target.value)}
-                />
-              </label>
-              <label>
-                Note
-                <input
-                  placeholder={
-                    kind === "Expense"
-                      ? "What was it for? (optional)"
-                      : "Where did it come from? (optional)"
-                  }
+                  aria-label="Note"
+                  placeholder="Add a note"
                   value={name}
                   maxLength={120}
+                  autoComplete="off"
                   onChange={(ev) => setName(ev.target.value)}
                 />
               </label>
+              <div className="extras">
+                {kind === "Expense" ? (
+                  <label className="choice">
+                    <Tag size={17} aria-hidden="true" />
+                    <span>
+                      {category === "other" &&
+                      label(cats, category) === "Other" &&
+                      !e
+                        ? "Category"
+                        : label(cats, category)}
+                    </span>
+                    <ChevronDown size={16} />
+                    <select
+                      aria-label="Category"
+                      value={category}
+                      onChange={(ev) => setCat(ev.target.value)}
+                    >
+                      {options.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.body.parent
+                            ? label(cats, r.body.parent) + " / "
+                            : ""}
+                          {r.body.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <label className="choice">
+                    <Landmark size={17} />
+                    <span>{kind === "Income" ? "General" : kind}</span>
+                    <ChevronDown size={16} />
+                    <select
+                      aria-label="Income type"
+                      value={kind}
+                      onChange={(ev) => {
+                        incomeKind.current = ev.target.value as Kind;
+                        setKind(incomeKind.current);
+                      }}
+                    >
+                      <option value="Income">General</option>
+                      <option value="Payout">Payout</option>
+                      <option value="Interest">Interest</option>
+                    </select>
+                  </label>
+                )}
+                <label className="choice dateChoice">
+                  <CalendarDays size={17} />
+                  <span>
+                    {day === today
+                      ? "Today"
+                      : day
+                        ? dayName(day) +
+                          (day.slice(0, 4) !== today.slice(0, 4)
+                            ? " " + day.slice(0, 4)
+                            : "")
+                        : "Date"}
+                  </span>
+                  <ChevronDown size={16} />
+                  <input
+                    aria-label="Date"
+                    type="date"
+                    value={day}
+                    min="2000-01-01"
+                    max="2100-12-31"
+                    onClick={(ev) => {
+                      try {
+                        ev.currentTarget.showPicker?.();
+                      } catch {}
+                    }}
+                    onChange={(ev) => setDay(ev.target.value)}
+                  />
+                </label>
+              </div>
             </>
           )}
           {edit.type === "plan" && (
@@ -651,8 +734,8 @@ export function Editor({
                 />
               </label>
               <p>
-                Hear a soft chime for money in and a quiet swish for spending.
-                Sound plays only after a new transaction saves.
+                Play a chime for income or a soft swish for spending after you
+                save.
               </p>
               <button
                 className="light"
@@ -671,7 +754,7 @@ export function Editor({
             type="button"
             disabled={waiting || !!confirm}
             className="danger delete"
-            onClick={() => ask(danger)}
+            onClick={(ev) => confirmAction(danger, ev.currentTarget)}
           >
             <Trash2 size={18} />
             {danger}
