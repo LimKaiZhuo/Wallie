@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wallie · Interactive preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#dbe5e3;color:#18322e;font:15px system-ui}
+header{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 8px;background:#18322e;color:#fff}
+strong{margin-right:12px}button{border:0;background:#38504c;color:white;border-radius:24px;padding:9px 14px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#ccf2e6;color:#13322b}
+iframe{display:block;margin:auto;border:0;background:#f9fbfa;width:100%;max-width:100%;height:calc(100dvh - 60px);transition:width .35s}
+@media(prefers-reduced-motion:reduce){iframe{transition:none}}@media(max-width:840px){header{font-size:13px;gap:4px}button{padding:7px 10px}iframe{height:calc(100dvh - 96px)}}
+</style>
+<header><strong>Wallie · Sample data only</strong>
+<button data-width="320px">Folded</button><button data-width="390px">Phone</button><button data-width="800px">Unfolded</button><button data-width="100%" aria-pressed="true">Desktop</button>
+<button id="empty">Start empty</button><button id="replay">Reset</button></header>
+<iframe sandbox="allow-scripts allow-modals allow-downloads allow-forms" title="Sample wallet"></iframe>
+<script>
+const source=/*CONTENT*/;
+const frame=document.querySelector("iframe");
+function load(empty){frame.srcdoc=empty?source.replace("<body>","<body data-empty>"):source}
+for(const b of document.querySelectorAll("[data-width]"))b.onclick=()=>{
+ frame.style.width=b.dataset.width;
+ for(const other of document.querySelectorAll("[data-width]"))other.setAttribute("aria-pressed",String(b===other));
+};
+document.querySelector("#empty").onclick=()=>load(true);
+document.querySelector("#replay").onclick=()=>load(false);
+load(false);
+</script></html>

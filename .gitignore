@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.vinext/
+.sites-runtime/
+.wrangler/
+*.tsbuildinfo
+.env*
+.dev.vars*
+*.sqlite*
+*.db
+*.log
+*.tar*
+outputs/
+.next/
+next-env.d.ts
